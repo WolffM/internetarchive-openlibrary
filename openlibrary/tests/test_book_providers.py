@@ -12,7 +12,7 @@ from openlibrary.book_providers import (
 
 class MockThing:
     """
-    Simulates an Infogami Thing object with key=None and arbitrary data.
+    Test fixture that simulates an Infogami Thing object with key=None and arbitrary data.
 
     When a providers list in an edition contains null/empty entries,
     Infogami may represent them as Thing objects with key=None and empty
