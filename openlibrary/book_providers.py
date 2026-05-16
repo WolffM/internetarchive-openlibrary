@@ -264,7 +264,13 @@ class AbstractBookProvider[TProviderMetadata]:
         ed_or_solr: Edition | dict,
     ) -> list[Acquisition]:
         if providers := ed_or_solr.get("providers", []):
-            return [Acquisition.from_json(dict(p)) for p in providers]
+            result = []
+            for p in providers:
+                try:
+                    result.append(Acquisition.from_json(dict(p)))
+                except (TypeError, ValueError) as e:
+                    logger.warning("Skipping invalid provider entry: %s", e)
+            return result
         else:
             return []
 
@@ -571,7 +577,14 @@ class DirectProvider(AbstractBookProvider):
         in the solr request. (Note: this field is populated from db)
         """
         if providers := ed_or_solr.get("providers", []):
-            identifiers = [provider.url for provider in map(Acquisition.from_json, providers) if provider.ebook_access >= EbookAccess.PRINTDISABLED]
+            identifiers = []
+            for p in providers:
+                try:
+                    acq = Acquisition.from_json(p)
+                    if acq.ebook_access >= EbookAccess.PRINTDISABLED:
+                        identifiers.append(acq.url)
+                except (TypeError, ValueError) as e:
+                    logger.warning("Skipping invalid provider entry: %s", e)
             to_remove = set()
             for tbp in PROVIDER_ORDER:
                 # Avoid infinite recursion.
@@ -601,7 +614,11 @@ class DirectProvider(AbstractBookProvider):
         Return the access level of the edition.
         """
         # For now assume 0 is best
-        return EbookAccess.from_acquisition_access(Acquisition.from_json(edition["providers"][0]).access)
+        try:
+            return EbookAccess.from_acquisition_access(Acquisition.from_json(edition["providers"][0]).access)
+        except (TypeError, ValueError) as e:
+            logger.warning("Could not determine access for provider: %s", e)
+            return EbookAccess.NO_EBOOK
 
 
 class WikisourceProvider(AbstractBookProvider):
